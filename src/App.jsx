@@ -95,7 +95,8 @@ export default function App() {
   const [spectra, setSpectra] = useState([]);
   const [error, setError] = useState("");
   const [blankId, setBlankId] = useState("");
-  const [correctionEnabled, setCorrectionEnabled] = useState(false);\n  const [legendVisible, setLegendVisible] = useState(true);
+  const [correctionEnabled, setCorrectionEnabled] = useState(false);
+  const [legendVisible, setLegendVisible] = useState(true);
   const [xMinInput, setXMinInput] = useState("");
   const [xMaxInput, setXMaxInput] = useState("");
   const [yMinInput, setYMinInput] = useState("");
