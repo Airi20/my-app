@@ -18,7 +18,7 @@ function parseASC(text, name) {
   }
   if (!data.length) throw new Error(`${name}: 数値データを読み込めませんでした`);
   data.sort((a, b) => a.x - b.x);
-  return { name, data, visible: true, id: crypto.randomUUID() };
+  return { name, displayName: name, data, visible: true, id: crypto.randomUUID() };
 }
 
 // 指定波長の値を線形補間。測定範囲外はnull。
@@ -95,7 +95,7 @@ export default function App() {
   const [spectra, setSpectra] = useState([]);
   const [error, setError] = useState("");
   const [blankId, setBlankId] = useState("");
-  const [correctionEnabled, setCorrectionEnabled] = useState(false);
+  const [correctionEnabled, setCorrectionEnabled] = useState(false);\n  const [legendVisible, setLegendVisible] = useState(true);
   const [xMinInput, setXMinInput] = useState("");
   const [xMaxInput, setXMaxInput] = useState("");
   const [yMinInput, setYMinInput] = useState("");
@@ -117,6 +117,10 @@ export default function App() {
 
   function toggleSpectrum(id) {
     setSpectra((prev) => prev.map((s) => s.id === id ? { ...s, visible: !s.visible } : s));
+  }
+
+  function renameSpectrum(id, displayName) {
+    setSpectra((prev) => prev.map((s) => s.id === id ? { ...s, displayName } : s));
   }
 
   function clearAll() {
@@ -230,7 +234,7 @@ export default function App() {
     if (!processedSpectra.length) return;
     const columns = processedSpectra.filter((s) => !(correctionEnabled && s.id === blankId));
     const wavelengths = [...new Set(columns.flatMap((s) => s.processedData.map((p) => p.x)))].sort((a, b) => a - b);
-    const header = ["Wavelength (nm)", ...columns.map((s) => `${s.name}${correctionEnabled ? " (corrected)" : ""}`)];
+    const header = ["Wavelength (nm)", ...columns.map((s) => `${s.displayName || s.name}${correctionEnabled ? " (corrected)" : ""}`)];
     const rows = wavelengths.map((x) => [
       x,
       ...columns.map((s) => {
@@ -245,7 +249,7 @@ export default function App() {
     if (!integrals.length) return;
     const rows = [
       ["File name", "Wavelength min (nm)", "Wavelength max (nm)", "Integrated intensity (a.u.·nm)"],
-      ...integrals.map((s) => [s.name, chart.xMin, chart.xMax, s.integral ?? ""])
+      ...integrals.map((s) => [s.displayName || s.name, chart.xMin, chart.xMax, s.integral ?? ""])
     ];
     downloadCSV(rows.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n"), "integrated_intensity.csv");
   }
@@ -332,6 +336,9 @@ export default function App() {
           <div className="graph-header">
             <div><h2>Intensity Spectra</h2><p>{correctionEnabled ? "Background-corrected spectra" : "Overlay visualization"}</p></div>
             <div className="actions">
+              <button onClick={() => setLegendVisible((v) => !v)} disabled={!chart}>
+                {legendVisible ? "Hide Legend" : "Show Legend"}
+              </button>
               <button onClick={saveCSV} disabled={!spectra.length}>Export CSV</button>
               <button onClick={savePNG} disabled={!chart}>Export PNG</button>
             </div>
@@ -368,13 +375,13 @@ export default function App() {
                     return <polyline key={s.id} points={points} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />;
                   })}
                 </g>
-                {chart.visible.length > 0 && <g>
+                {legendVisible && chart.visible.length > 0 && <g>
                   <rect x={chart.width - chart.right - 245} y={chart.top + 10} width="235" height={chart.visible.length * 22 + 16} rx="6" fill="white" fillOpacity="0.92" stroke="#cbd5e1" />
                   {chart.visible.map((s, index) => {
                     const color = COLORS[spectra.findIndex((item) => item.id === s.id) % COLORS.length];
                     return <g key={s.id}>
                       <line x1={chart.width - chart.right - 230} x2={chart.width - chart.right - 210} y1={chart.top + 26 + index * 22} y2={chart.top + 26 + index * 22} stroke={color} strokeWidth="3" />
-                      <text x={chart.width - chart.right - 202} y={chart.top + 30 + index * 22} fontSize="11" fill="#334155">{s.name.length > 27 ? s.name.slice(0, 24) + "..." : s.name}</text>
+                      <text x={chart.width - chart.right - 202} y={chart.top + 30 + index * 22} fontSize="11" fill="#334155">{(s.displayName || s.name).length > 27 ? (s.displayName || s.name).slice(0, 24) + "..." : (s.displayName || s.name)}</text>
                     </g>;
                   })}
                 </g>}
@@ -413,9 +420,9 @@ export default function App() {
                   const y = Math.min(zeroY, valueY), height = Math.max(Math.abs(zeroY - valueY), 1);
                   const color = COLORS[spectra.findIndex((item) => item.id === s.id) % COLORS.length];
                   return <g key={s.id}>
-                    <rect x={x} y={y} width={barWidth} height={height} fill={color} rx="3"><title>{s.name}: {s.integral.toFixed(2)}</title></rect>
+                    <rect x={x} y={y} width={barWidth} height={height} fill={color} rx="3"><title>{s.displayName || s.name}: {s.integral.toFixed(2)}</title></rect>
                     <text x={x + barWidth / 2} y={s.integral >= 0 ? y - 7 : y + height + 15} textAnchor="middle" fontSize="11" fill="#334155">{formatNumber(s.integral)}</text>
-                    <text transform={`translate(${x + barWidth / 2} ${integralChart.height - integralChart.bottom + 18}) rotate(-45)`} textAnchor="end" fontSize="11" fill="#374151">{s.name.length > 28 ? s.name.slice(0, 25) + "..." : s.name}</text>
+                    <text transform={`translate(${x + barWidth / 2} ${integralChart.height - integralChart.bottom + 18}) rotate(-45)`} textAnchor="end" fontSize="11" fill="#374151">{(s.displayName || s.name).length > 28 ? (s.displayName || s.name).slice(0, 25) + "..." : (s.displayName || s.name)}</text>
                   </g>;
                 })}
                 <text transform={`translate(22 ${integralChart.top + integralChart.plotHeight / 2}) rotate(-90)`} textAnchor="middle" fontSize="16" fontWeight="600" fill="#111827">Integrated Intensity (a.u.·nm)</text>
@@ -424,21 +431,39 @@ export default function App() {
             </div>
             <div className="integral-table">
               <h3>Integrated Values</h3>
-              {integralChart.valid.map((s) => <div className="integral-row" key={s.id}><span>{s.name}</span><strong>{s.integral.toFixed(2)} a.u.·nm</strong></div>)}
+              {integralChart.valid.map((s) => <div className="integral-row" key={s.id}><span>{s.displayName || s.name}</span><strong>{s.integral.toFixed(2)} a.u.·nm</strong></div>)}
             </div>
           </> : <div className="empty"><h3>No integration data available</h3><p>Load spectra and select a valid wavelength range.</p></div>}
         </section>
 
         <section className="file-section">
-          <div className="file-header"><h2>Loaded Files</h2><button className="clear-button" onClick={clearAll} disabled={!spectra.length}>Clear All</button></div>
-          {spectra.map((s, index) => <div className="file-item" key={s.id}>
-            <div className="file-name">
+          <div className="file-header">
+            <h2>Legend Manager / Loaded Files</h2>
+            <button className="clear-button" onClick={clearAll} disabled={!spectra.length}>Clear All</button>
+          </div>
+          {spectra.map((s, index) => <div className="file-item legend-manager-item" key={s.id}>
+            <div className="file-name legend-manager-name">
               <span className="color-dot" style={{ background: COLORS[index % COLORS.length] }} />
-              <span>{s.name}</span><small>{s.data.length} points</small>
+              <div className="legend-name-fields">
+                <label>
+                  <span>Legend name</span>
+                  <input
+                    type="text"
+                    value={s.displayName ?? s.name}
+                    onChange={(e) => renameSpectrum(s.id, e.target.value)}
+                    placeholder="Enter legend name"
+                    aria-label={`Legend name for ${s.name}`}
+                  />
+                </label>
+                <small className="original-filename">File: {s.name} · {s.data.length} points</small>
+              </div>
               {s.id === blankId && <small className="blank-badge">BLANK</small>}
             </div>
-            <button className={s.visible ? "visible" : "hidden"} onClick={() => toggleSpectrum(s.id)}>{s.visible ? "Visible" : "Hidden"}</button>
+            <button className={s.visible ? "visible" : "hidden"} onClick={() => toggleSpectrum(s.id)}>
+              {s.visible ? "Visible" : "Hidden"}
+            </button>
           </div>)}
+          {!spectra.length && <p className="setting-note">ASCファイルを読み込むと、ここで凡例名を編集できます。</p>}
         </section>
       </main>
       <footer>Intensity Spectrum Analyzer · Research Tools</footer>
